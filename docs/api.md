@@ -51,3 +51,41 @@ Base: `/api/v1`. Autenticación: `Authorization: Bearer <Firebase ID token>` (en
 ## Dominio y recomendaciones (motor adaptativo)
 
 `GET /mastery/<course_id>`, `GET /recommendations`, `PATCH /recommendations/<id>/status` — ver la sección del algoritmo en `docs/model.md`.
+
+## Analítica del docente y refuerzo manual (R3)
+
+| Método y ruta | Roles | Descripción |
+|---|---|---|
+| `GET /courses/<id>/analytics` | dueño, admin | Consolida inscripciones, intentos y perfiles de dominio de todo el grupo |
+| `POST /courses/<id>/recommendations` | dueño, admin | Asigna un refuerzo **manual** a un estudiante inscrito → 201 |
+
+**`GET /courses/<id>/analytics` → `data`:**
+
+```json
+{
+  "course": {"id": "...", "title": "...", "code": "EDA-101", "status": "active", "topics": ["..."]},
+  "summary": {
+    "students_enrolled": 2, "students_with_attempts": 2, "total_attempts": 2,
+    "average_score": 50.0, "average_mastery": 50.0, "open_recommendations": 4
+  },
+  "weakest_topic": {"topic": "Árboles Binarios", "average_mastery": 0.0, "failure_rate": 100.0, "alert": true, "...": "..."},
+  "topics": [
+    {"topic": "Arreglos y Listas", "students_evaluated": 2, "average_mastery": 100.0, "average_accuracy": 100.0,
+     "failure_rate": 0.0, "students_needing_reinforcement": 0, "alert": false}
+  ],
+  "students": [
+    {"student_uid": "...", "student_name": "...", "enrollment_status": "enrolled", "attempts_count": 1,
+     "last_score": 50.0, "best_score": 50.0, "average_mastery": 50.0, "weakest_topic": "Árboles Binarios",
+     "topics": [{"topic": "...", "mastery_score": 100.0, "level": "dominado"}], "open_recommendations": 2}
+  ]
+}
+```
+
+- `average_score`: media del **último** intento de cada estudiante. `average_mastery`: media de los perfiles de dominio.
+- `failure_rate` (por tema): % de estudiantes evaluados en nivel `requiere_refuerzo`.
+- `alert = true` cuando el dominio promedio del tema es menor a `60` (requiere intervención grupal).
+- `weakest_topic`: tema con menor dominio promedio (`null` si aún no hay intentos). Los campos numéricos son `null` si no hay datos.
+
+**`POST /courses/<id>/recommendations`** — body:
+`{"student_uid", "topic", "activity_title", "activity_description", "recommended_level": 1-3 (opcional, default 2), "note" (opcional)}`.
+Errores: `422 STUDENT_NOT_ENROLLED`, `422 INVALID_TOPIC`, `409 COURSE_ARCHIVED`, `403 FORBIDDEN`. El documento se guarda en `recommendations` con `source: "manual"` y `status: "pending"`; el estudiante lo ve en `GET /recommendations` y avanza su estado con `PATCH /recommendations/<id>/status`.
