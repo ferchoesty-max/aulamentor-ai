@@ -1,114 +1,165 @@
 <template>
   <div class="space-y-6">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end justify-between am-fade-up">
       <div>
-        <NuxtLink to="/student/courses" class="link link-primary text-sm">← Catálogo de cursos</NuxtLink>
-        <h1 class="mt-2 text-2xl font-bold">{{ course?.title || 'Examen' }}</h1>
-        <p class="text-sm text-base-content/70">
-          Responde las preguntas; el servidor calificará el intento y actualizará tu progreso.
+        <NuxtLink
+          to="/student/courses"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-xs font-semibold text-[#005bbd] border border-[#e6e7e9] shadow-[0_2px_6px_rgba(0,0,0,0.05)] hover:bg-[#f4f7fe]"
+        >
+          ← Catálogo de cursos
+        </NuxtLink>
+        <h1 class="mt-3 text-3xl font-extrabold text-[#333333] tracking-tight">
+          {{ course?.title || 'Evaluación diagnóstica' }}
+        </h1>
+        <p class="text-sm font-medium text-[#003770]/80 mt-1">
+          Responde las preguntas; el servidor calificará el intento y actualizará tu progreso por tema.
         </p>
       </div>
-      <NuxtLink to="/student/progress" class="btn btn-outline btn-sm">Ver mi progreso</NuxtLink>
+      <NuxtLink
+        to="/student/progress"
+        class="px-4 py-2 rounded-full bg-white text-[#333333] text-sm font-semibold border border-[#e6e7e9] shadow-[0_4px_6px_rgba(0,0,0,0.06)] hover:bg-[#f4f7fe] self-start sm:self-auto"
+      >
+        Ver mi progreso
+      </NuxtLink>
     </div>
 
-    <div v-if="pageError" class="alert alert-error">
-      <div class="flex-1">
+    <Transition name="am-pop">
+      <div v-if="pageError" class="cb-card border-l-8 border-[#f00717] p-4">
         <div class="flex items-center gap-2">
-          <span v-if="pageError.status" class="badge badge-error font-mono">HTTP {{ pageError.status }}</span>
-          <span class="font-bold text-sm">{{ pageError.code }}</span>
+          <span v-if="pageError.status" class="px-2.5 py-0.5 rounded-full bg-[#f00717] text-white font-mono text-xs font-bold">
+            HTTP {{ pageError.status }}
+          </span>
+          <span class="font-bold text-sm text-[#333333]">{{ pageError.code }}</span>
         </div>
-        <p class="mt-1 text-sm">{{ pageError.message }}</p>
+        <p class="mt-1.5 text-sm text-[#686869]">{{ pageError.message }}</p>
       </div>
-    </div>
+    </Transition>
 
     <div v-if="loading" class="cb-card flex justify-center p-12">
-      <span class="loading loading-spinner loading-lg text-primary"></span>
+      <span class="loading loading-spinner loading-lg text-[#007afc]"></span>
     </div>
 
     <template v-else-if="course && questions.length">
-      <div v-if="result" class="cb-card space-y-4 border border-success p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="text-sm text-base-content/70">Calificación del intento #{{ result.attempt_number }}</p>
-            <h2 class="text-3xl font-bold text-success">{{ result.score }}%</h2>
-            <p class="text-sm">{{ result.correct_count }} de {{ result.total_questions }} respuestas correctas</p>
-          </div>
-          <button class="btn btn-outline btn-sm" @click="startAnotherAttempt">Intentar de nuevo</button>
-        </div>
-
-        <div v-if="result.topic_breakdown.length" class="grid gap-3 sm:grid-cols-2">
-          <div v-for="topic in result.topic_breakdown" :key="topic.topic" class="rounded-box bg-base-200 p-3">
-            <div class="flex justify-between gap-2 text-sm">
-              <span class="font-semibold">{{ topic.topic }}</span>
-              <span>{{ topic.correct }}/{{ topic.total }} · {{ topic.accuracy }}%</span>
+      <!-- Vista de resultados calificados -->
+      <div v-if="result" class="space-y-6 am-fade-up">
+        <div class="cb-card border-l-8 border-[#01b574] p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span class="am-chip-muted">Intento #{{ result.attempt_number }}</span>
+              <h2 class="text-4xl font-extrabold text-[#01b574] mt-2">{{ result.score }}%</h2>
+              <p class="text-sm text-[#686869] mt-0.5">
+                {{ result.correct_count }} de {{ result.total_questions }} respuestas correctas
+              </p>
             </div>
-            <progress class="progress progress-primary mt-2 w-full" :value="topic.accuracy" max="100"></progress>
+            <div class="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                class="px-4 py-2 rounded-full bg-white text-[#333333] text-sm font-semibold border border-[#e6e7e9] shadow-sm hover:bg-[#f4f7fe] cursor-pointer"
+                @click="startAnotherAttempt"
+              >
+                Intentar de nuevo
+              </button>
+              <NuxtLink to="/student/progress" class="am-btn-cta px-5 py-2 text-sm">
+                Ver recomendaciones →
+              </NuxtLink>
+            </div>
+          </div>
+
+          <div v-if="result.topic_breakdown.length" class="grid gap-3 sm:grid-cols-2">
+            <div v-for="topic in result.topic_breakdown" :key="topic.topic" class="rounded-[16px] bg-[#f4f7fe] p-4">
+              <div class="flex justify-between gap-2 text-sm">
+                <span class="font-bold text-[#333333]">{{ topic.topic }}</span>
+                <span class="font-semibold text-[#005bbd]">{{ topic.correct }}/{{ topic.total }} · {{ topic.accuracy }}%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-[#e6e7e9] mt-2.5 overflow-hidden">
+                <div
+                  class="h-full rounded-full bg-[#007afc] transition-all"
+                  :style="{ width: `${topic.accuracy}%` }"
+                ></div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="space-y-2">
-          <h3 class="font-bold">Revisión de respuestas</h3>
-          <div
-            v-for="answer in result.answers"
-            :key="answer.question_id"
-            class="flex items-center justify-between gap-3 rounded-box border border-base-300 p-3 text-sm"
-          >
-            <span>{{ questionLabel(answer.question_id) }}</span>
-            <span class="badge" :class="answer.is_correct ? 'badge-success' : 'badge-error'">
-              {{ answer.is_correct ? 'Correcta' : 'Incorrecta' }}
-            </span>
+        <div class="am-table-card">
+          <div class="am-table-head px-5 py-3.5">
+            <h3 class="font-semibold text-sm">Revisión de respuestas</h3>
+          </div>
+          <div class="divide-y divide-[#e6e7e9]">
+            <div
+              v-for="answer in result.answers"
+              :key="answer.question_id"
+              class="flex items-center justify-between gap-3 px-5 py-3.5 text-sm"
+            >
+              <span class="font-semibold text-[#333333]">{{ questionLabel(answer.question_id) }}</span>
+              <span
+                class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-white"
+                :class="answer.is_correct ? 'bg-[#01b574]' : 'bg-[#f00717]'"
+              >
+                {{ answer.is_correct ? 'Correcta' : 'Incorrecta' }}
+              </span>
+            </div>
           </div>
         </div>
-
-        <NuxtLink to="/student/progress" class="btn btn-primary btn-sm">Consultar progreso y recomendaciones</NuxtLink>
       </div>
 
-      <form v-else class="space-y-4" @submit.prevent="submitAttempt">
-        <div class="flex items-center justify-between text-sm text-base-content/70">
-          <span>{{ questions.length }} preguntas</span>
-          <span>{{ answeredCount }} respondidas</span>
+      <!-- Formulario del examen -->
+      <form v-else class="space-y-5 am-fade-up am-delay-1" @submit.prevent="submitAttempt">
+        <div class="cb-card px-5 py-3 flex items-center justify-between text-sm">
+          <span class="font-semibold text-[#333333]">{{ questions.length }} reactivos en total</span>
+          <span class="am-chip font-semibold text-[#005bbd]">
+            {{ answeredCount }} / {{ questions.length }} respondidas
+          </span>
         </div>
 
         <section
           v-for="(question, questionIndex) in questions"
           :key="question.id"
-          class="cb-card space-y-4 p-5"
+          class="cb-card space-y-4 p-6"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <span class="badge badge-primary">{{ question.topic }}</span>
-            <span class="badge badge-outline">Dificultad {{ question.difficulty }}</span>
+            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#005bbd] text-white">
+              {{ question.topic }}
+            </span>
+            <span class="am-chip-muted">Dificultad {{ question.difficulty }}</span>
           </div>
-          <h2 class="font-semibold">{{ questionIndex + 1 }}. {{ question.statement }}</h2>
-          <fieldset class="grid gap-2 sm:grid-cols-2">
+          <h2 class="font-bold text-base text-[#333333]">{{ questionIndex + 1 }}. {{ question.statement }}</h2>
+          <fieldset class="grid gap-3 sm:grid-cols-2">
             <label
               v-for="(option, optionIndex) in question.options"
               :key="optionIndex"
-              class="flex cursor-pointer items-start gap-3 rounded-box border border-base-300 p-3 hover:border-primary"
+              class="flex cursor-pointer items-start gap-3 rounded-[16px] border-2 p-3.5 transition-colors"
+              :class="answers[question.id] === optionIndex ? 'border-[#007afc] bg-[#f4f7fe]' : 'border-[#e6e7e9] bg-white hover:border-[#005bbd]/50'"
             >
               <input
                 v-model="answers[question.id]"
                 type="radio"
                 :name="`question-${question.id}`"
                 :value="optionIndex"
-                class="radio radio-primary radio-sm"
+                class="radio radio-primary radio-sm mt-0.5"
+                @change="playPop()"
               />
-              <span class="text-sm">{{ option }}</span>
+              <span class="text-sm font-medium text-[#333333]">{{ option }}</span>
             </label>
           </fieldset>
         </section>
 
         <div class="flex justify-end">
-          <button class="btn btn-primary" type="submit" :disabled="submitting || answeredCount !== questions.length">
+          <button
+            class="am-btn-cta px-6 py-3 text-sm"
+            type="submit"
+            :disabled="submitting || answeredCount !== questions.length"
+          >
             <span v-if="submitting" class="loading loading-spinner loading-sm"></span>
-            Enviar evaluación
+            Enviar evaluación →
           </button>
         </div>
       </form>
     </template>
 
     <div v-else-if="!loading && course" class="cb-card p-8 text-center">
-      <h2 class="font-bold">Este curso aún no tiene preguntas disponibles.</h2>
-      <p class="mt-2 text-sm text-base-content/70">Cuando el docente agregue preguntas al examen podrás resolverlo aquí.</p>
+      <h2 class="font-bold text-[#333333]">Este curso aún no tiene preguntas disponibles.</h2>
+      <p class="mt-2 text-sm text-[#686869]">Cuando el docente agregue preguntas al examen podrás resolverlo aquí.</p>
     </div>
   </div>
 </template>
@@ -154,6 +205,8 @@ interface AttemptResult {
 
 const route = useRoute()
 const { request } = useApi()
+const { playClick, playPop, playSuccess, playError } = useUiSound()
+const { pushNotification, refreshNotifications } = useNotifications()
 const courseId = String(route.params.id)
 
 const course = ref<StudentCourse | null>(null)
@@ -195,6 +248,7 @@ const fetchExam = async () => {
 const submitAttempt = async () => {
   pageError.value = null
   if (answeredCount.value !== questions.value.length) {
+    playError()
     pageError.value = {
       status: 422,
       code: 'INCOMPLETE_ATTEMPT',
@@ -205,7 +259,7 @@ const submitAttempt = async () => {
 
   submitting.value = true
   try {
-    result.value = await request<AttemptResult>('/api/v1/attempts', {
+    const graded = await request<AttemptResult>('/api/v1/attempts', {
       method: 'POST',
       body: {
         course_id: courseId,
@@ -215,7 +269,17 @@ const submitAttempt = async () => {
         }))
       }
     })
+    result.value = graded
+    playSuccess()
+    pushNotification({
+      tone: graded.score >= 60 ? 'success' : 'warning',
+      title: `Examen calificado: ${graded.score}%`,
+      reason: `Intento #${graded.attempt_number} en ${course.value?.title || 'tu curso'}. Revisa tus recomendaciones.`,
+      to: '/student/progress'
+    })
+    void refreshNotifications()
   } catch (err) {
+    playError()
     pageError.value = extractApiError(err)
   } finally {
     submitting.value = false
@@ -228,6 +292,7 @@ const questionLabel = (questionId: string) => {
 }
 
 const startAnotherAttempt = () => {
+  playClick()
   result.value = null
   for (const questionId of Object.keys(answers)) delete answers[questionId]
 }
