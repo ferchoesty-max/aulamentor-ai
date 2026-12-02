@@ -1,5 +1,5 @@
 <template>
   <NuxtLayout>
-    <NuxtPage />
+    <NuxtPage :transition="{ name: 'am-page', mode: 'out-in' }" />
   </NuxtLayout>
 </template>
