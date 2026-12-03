@@ -255,6 +255,19 @@
                 </svg>
                 <span>Banco de Preguntas</span>
               </NuxtLink>
+
+              <NuxtLink
+                to="/teacher/analytics"
+                class="flex items-center gap-3 px-5 py-3 text-[16px] font-semibold text-white/65 hover:text-white hover:bg-white/10 transition-colors"
+                active-class="!bg-white/25 !text-white border-l-4 border-white"
+                @click="playClick()"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 shrink-0" aria-hidden="true">
+                  <path d="M3.75 3a.75.75 0 0 0-.75.75v16.5c0 .414.336.75.75.75h16.5a.75.75 0 0 0 0-1.5H4.5V3.75A.75.75 0 0 0 3.75 3Z" />
+                  <path d="M8.25 15a.75.75 0 0 1 .75.75v2.25H7.5v-2.25a.75.75 0 0 1 .75-.75Zm4.5-4.5a.75.75 0 0 1 .75.75V18h-1.5v-6.75a.75.75 0 0 1 .75-.75Zm4.5-4.5a.75.75 0 0 1 .75.75V18h-1.5V6.75a.75.75 0 0 1 .75-.75Z" />
+                </svg>
+                <span>Analítica Grupal</span>
+              </NuxtLink>
             </template>
 
             <template v-else>
