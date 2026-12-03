@@ -41,6 +41,23 @@ Disenar, construir y desplegar un sistema web completo compuesto por una API RES
 
 ---
 
+## 4.1 Despliegue Público en Producción (R3)
+
+- **Aplicación Web (Netlify):** https://aulamentor-ai-ferch.netlify.app
+- **API REST (Render):** https://aulamentor-api.onrender.com
+- **Health Check API:** https://aulamentor-api.onrender.com/api/v1/health
+
+*(Nota: la API corre en el plan gratuito de Render; tras unos minutos de inactividad la primera petición puede tardar ~20–40 segundos mientras despierta el contenedor.)*
+
+## 4.2 Algoritmo Adaptativo Explicable
+
+Al calificar un intento en el backend Python (`apps/api/src/services/adaptive_service.py`), cada reactivo se pondera por su dificultad (`1.0` básica, `1.5` intermedia, `2.0` avanzada) y se calcula el **Índice de Dominio por Tema (`0` a `100`)** combinando **70%** de aciertos ponderados y **30%** de consistencia por número de intentos:
+- **`< 60` (`requiere_refuerzo`)**: recomienda actividad de nivel `1` (básico/conceptual) con justificación explícita de aciertos, dificultad e intento.
+- **`60` – `84` (`en_progreso`)**: recomienda ejercicio práctico de nivel `2` (intermedio).
+- **`>= 85` (`dominado`)**: recomienda reto de nivel `3` (avanzado).
+
+---
+
 ## 5. Estructura del Monorepo
 
 ```text
@@ -101,9 +118,13 @@ Verificacion de estado:
 ```bash
 curl http://127.0.0.1:8000/api/v1/health
 ```
-3. **Cargar datos semilla ficticios (1 curso y 9 preguntas en Firestore):**
+3. **Cargar datos semilla ficticios:**
 ```bash
+# Semilla básica (1 curso y 9 preguntas en Firestore)
 python apps/api/scripts/seed_courses.py --teacher-uid mock-teacher-uid --teacher-name "Usuario Teacher"
+
+# Semilla completa R3 en Firebase Auth y Firestore (4 cursos, 36 reactivos seed, 5 cuentas demo e intentos diferenciados)
+python apps/api/scripts/seed_demo_r3.py
 ```
 4. **Frontend Nuxt 4 (`http://localhost:3000`):**
 ```bash
@@ -112,7 +133,7 @@ npm run dev:web
 ```
 
 ### Ejecucion de Pruebas y Verificaciones
-Desde la raiz del proyecto:
+Desde la raiz del proyecto (**50/50 pruebas aprobadas** en `pytest`):
 ```bash
 python -m pytest tests -v
 npm run typecheck
@@ -121,12 +142,16 @@ npm run build:web
 
 ---
 
-## 7. Cuentas de Prueba Ficticias (Entorno Demo / Emuladores)
+## 7. Cuentas de Prueba Ficticias (Producción y Entorno Demo)
 
-En `/login` estan disponibles los botones de **Acceso Demo Rapido** (o mediante el header `Authorization: Bearer <token>` hacia la API), asi como el registro de cuentas ficticias en Firebase Auth Emulator:
+Todas las cuentas demo están listas en producción (`https://aulamentor-ai-ferch.netlify.app/login`) o se pueden crear desde la pestaña **Registrarse**:
 
-| Rol | Cuenta Ficticia | Contrasena Demo (Auth Emulator) | Token Demo API |
+| Rol | Cuenta Ficticia | Contraseña Demo | Perfil / Uso en Demo |
 |---|---|---|---|
-| **Docente** | `docente@aulamentor.test` | `Docente123!` | `Bearer mock-teacher` (`uid: mock-teacher-uid`) |
-| **Estudiante** | `alumno1@aulamentor.test` | `Alumno123!` | `Bearer mock-student` (`uid: mock-student-uid`) |
-| **Administrador** | `admin@aulamentor.test` | `Admin123!` | `Bearer mock-admin` (`uid: mock-admin-uid`) |
+| **Docente** | `docente@aulamentor.test` | `Docente123!` | 4 cursos (`EDA-101`, `BD-201`, `WEB-301`, `PY-102`), 36 reactivos y analítica grupal |
+| **Alumno 1** | `alumno1@aulamentor.test` | `Alumno123!` | Perfil fuerte en *Arreglos y Listas* (`100%`) y refuerzo en *Árboles Binarios* (`22.22%`) |
+| **Alumno 2** | `alumno2@aulamentor.test` | `Alumno123!` | Perfil opuesto al Alumno 1 (`22.22%` en *Arreglos* y `100%` en *Árboles* y *Grafos*) |
+| **Alumno 3** | `alumno3@aulamentor.test` | `Alumno123!` | Múltiples intentos e historial con refuerzo manual asignado por el docente |
+| **Alumno 4** | `alumno4@aulamentor.test` | `Alumno123!` | Casos con bajo dominio para probar alertas grupales en `/teacher/analytics` |
+
+*(Los tokens `mock-teacher` / `mock-student` están restringidos únicamente a la suite automatizada de `pytest`, verificado en `tests/test_security_hardening.py`.)*
