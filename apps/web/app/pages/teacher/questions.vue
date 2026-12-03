@@ -34,7 +34,10 @@
     <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start am-fade-up am-delay-1">
       <!-- Formulario de nueva pregunta -->
       <div class="lg:col-span-5 cb-card p-6 space-y-4">
-        <h2 class="font-bold text-lg text-[#333333]">Nueva Pregunta</h2>
+        <h2 class="font-bold text-lg text-[#333333]">{{ editingId ? 'Editar Pregunta' : 'Nueva Pregunta' }}</h2>
+        <p v-if="editingId" class="text-[11px] text-[#686869]">
+          Los intentos ya calificados conservan su resultado, el cambio aplica a los nuevos exámenes.
+        </p>
 
         <Transition name="am-pop">
           <div v-if="formError" class="rounded-[16px] bg-[#f00717]/10 border border-[#f00717]/30 px-3.5 py-2.5 text-xs text-[#f00717] font-medium">
@@ -47,7 +50,7 @@
           </div>
         </Transition>
 
-        <form class="space-y-3.5" @submit.prevent="createQuestion">
+        <form class="space-y-3.5" @submit.prevent="saveQuestion">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1">
               <label for="q-topic" class="block text-xs font-semibold text-[#333333]">Tema / Unidad</label>
@@ -139,7 +142,15 @@
 
           <button type="submit" class="am-btn-cta w-full py-2.5 px-5 text-sm" :disabled="submitting">
             <span v-if="submitting" class="loading loading-spinner loading-xs"></span>
-            Guardar Pregunta
+            {{ editingId ? 'Guardar Cambios' : 'Guardar Pregunta' }}
+          </button>
+          <button
+            v-if="editingId"
+            type="button"
+            class="w-full px-4 py-2 rounded-full bg-white text-[#333333] text-sm font-semibold border border-[#e6e7e9] hover:bg-[#f4f7fe] transition-colors cursor-pointer"
+            @click="cancelEdit"
+          >
+            Cancelar edición
           </button>
         </form>
       </div>
@@ -167,9 +178,18 @@
               <span class="px-3 py-1 rounded-full text-xs font-semibold bg-[#007afc] text-white">
                 {{ q.topic }}
               </span>
-              <span class="am-chip-muted">
-                Nivel {{ q.difficulty }} · {{ difficultyLabel(q.difficulty) }}
-              </span>
+              <div class="flex items-center gap-2">
+                <span class="am-chip-muted">
+                  Nivel {{ q.difficulty }} · {{ difficultyLabel(q.difficulty) }}
+                </span>
+                <button
+                  type="button"
+                  class="px-3 py-1 rounded-full bg-white text-[#333333] text-xs font-semibold border border-[#e6e7e9] hover:bg-[#f4f7fe] transition-colors cursor-pointer"
+                  @click="startEdit(q)"
+                >
+                  Editar
+                </button>
+              </div>
             </div>
 
             <h3 class="font-bold text-sm text-[#333333]">{{ q.statement }}</h3>
@@ -233,6 +253,7 @@ const loadingQuestions = ref(false)
 const submitting = ref(false)
 const formError = ref('')
 const formSuccess = ref('')
+const editingId = ref<string | null>(null)
 
 const form = reactive({
   topic: '',
@@ -281,12 +302,44 @@ const onCourseChange = async () => {
   playClick()
   formError.value = ''
   formSuccess.value = ''
+  cancelEdit()
   const firstTopic = selectedCourse.value?.topics[0]
   if (firstTopic) form.topic = firstTopic
   await fetchQuestions()
 }
 
-const createQuestion = async () => {
+const resetForm = () => {
+  editingId.value = null
+  form.statement = ''
+  form.options = ['', '', '', '']
+  form.correct_index = 0
+  form.reinforcement_title = ''
+  form.reinforcement_description = ''
+}
+
+const startEdit = (q: Question) => {
+  if (!q.id) return
+  playClick()
+  formError.value = ''
+  formSuccess.value = ''
+  editingId.value = q.id
+  form.topic = q.topic
+  form.difficulty = q.difficulty
+  form.statement = q.statement
+  form.options = [...q.options]
+  form.correct_index = q.correct_index ?? 0
+  form.reinforcement_title = q.reinforcement_activity?.title || ''
+  form.reinforcement_description = q.reinforcement_activity?.description || ''
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+const cancelEdit = () => {
+  formError.value = ''
+  formSuccess.value = ''
+  resetForm()
+}
+
+const saveQuestion = async () => {
   formError.value = ''
   formSuccess.value = ''
 
@@ -304,7 +357,7 @@ const createQuestion = async () => {
     statement: string
     options: string[]
     correct_index: number
-    reinforcement_activity?: { title: string; description: string }
+    reinforcement_activity?: { title: string; description: string } | null
   } = {
     topic: form.topic.trim(),
     difficulty: form.difficulty,
@@ -325,27 +378,34 @@ const createQuestion = async () => {
       title: reinforcementTitle,
       description: reinforcementDescription
     }
+  } else if (editingId.value) {
+    payload.reinforcement_activity = null
   }
 
+  const isEditing = !!editingId.value
   submitting.value = true
   try {
-    await request<Question>(`/api/v1/courses/${selectedCourseId.value}/questions`, {
-      method: 'POST',
-      body: payload
-    })
+    // Al editar se usa PATCH sobre la pregunta; al crear, POST.
+    await request<Question>(
+      isEditing
+        ? `/api/v1/courses/${selectedCourseId.value}/questions/${editingId.value}`
+        : `/api/v1/courses/${selectedCourseId.value}/questions`,
+      {
+        method: isEditing ? 'PATCH' : 'POST',
+        body: payload
+      }
+    )
     playSuccess()
-    formSuccess.value = 'Pregunta guardada correctamente.'
+    formSuccess.value = isEditing ? 'Pregunta actualizada correctamente.' : 'Pregunta guardada correctamente.'
     pushNotification({
       tone: 'success',
-      title: 'Reactivo agregado',
-      reason: `Nueva pregunta en "${payload.topic}" (Nivel ${payload.difficulty}).`,
+      title: isEditing ? 'Reactivo actualizado' : 'Reactivo agregado',
+      reason: isEditing
+        ? `Se actualizó una pregunta de "${payload.topic}" (Nivel ${payload.difficulty}).`
+        : `Nueva pregunta en "${payload.topic}" (Nivel ${payload.difficulty}).`,
       to: `/teacher/questions?courseId=${selectedCourseId.value}`
     })
-    form.statement = ''
-    form.options = ['', '', '', '']
-    form.correct_index = 0
-    form.reinforcement_title = ''
-    form.reinforcement_description = ''
+    resetForm()
     await fetchQuestions()
   } catch (err) {
     playError()
