@@ -1,5 +1,6 @@
+import os
 from functools import wraps
-from flask import g, request
+from flask import current_app, g, request
 from firebase_admin import auth
 from src.core.errors import ApiError
 from src.firebase.client import ensure_firebase
@@ -15,6 +16,11 @@ PUBLIC_PATHS = {
     '/api/v1/auth/login'
 }
 
+def mock_auth_enabled() -> bool:
+    if current_app.config.get('TESTING'):
+        return True
+    return os.getenv('ALLOW_MOCK_AUTH', '').strip().lower() in {'1', 'true', 'yes'}
+
 def authenticate_request():
     if request.method == 'OPTIONS' or request.path in PUBLIC_PATHS:
         return
@@ -27,7 +33,7 @@ def authenticate_request():
     if not token:
         raise ApiError('Token no proporcionado', 401, 'UNAUTHENTICATED')
 
-    if token.startswith('mock-'):
+    if token.startswith('mock-') and mock_auth_enabled():
         role_type = token.replace('mock-', '').strip().lower()
         if role_type not in {'teacher', 'student', 'admin'}:
             role_type = 'student'
@@ -42,7 +48,7 @@ def authenticate_request():
 
     try:
         ensure_firebase()
-        decoded = auth.verify_id_token(token, check_revoked=True)
+        decoded = auth.verify_id_token(token, check_revoked=True, clock_skew_seconds=10)
     except Exception as exc:
         raise ApiError('Token invalido o expirado', 401, 'UNAUTHENTICATED', {'error': str(exc)})
 

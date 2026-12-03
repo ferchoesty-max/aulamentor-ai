@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ===============================================================
-    // Modelo de Datos y Arquitectura de Seguridad (AulaMentor AI - R2)
+    // Modelo de Datos y Arquitectura de Seguridad (AulaMentor AI - R3)
     // ===============================================================
     //
     // Todas las escrituras pasan por la API REST en Python usando firebase-admin
@@ -18,7 +18,14 @@ service cloud.firestore {
     //   4. enrollments/{enrollmentId}: course_id, student_uid, student_name, status, enrolled_at
     //   5. attempts/{attemptId}: course_id, student_uid, attempt_number, answers, score, total_questions, correct_count, topic_breakdown, submitted_at
     //   6. masteryProfiles/{profileId}: course_id, student_uid, topic, mastery_score, level, total_attempts, accuracy_rate, weighted_accuracy, last_attempt_id, updated_at
-    //   7. recommendations/{recommendationId}: course_id, student_uid, attempt_id, topic, recommended_level, mastery_score, mastery_level, activity_title, activity_description, explanation, status, status_updated_by, created_at, updated_at
+    //   7. recommendations/{recommendationId}: course_id, student_uid, attempt_id, topic, recommended_level, mastery_score, mastery_level, activity_title, activity_description, explanation, status, status_updated_by, source ('adaptive'|'manual'), assigned_by, created_at, updated_at
+    //
+    // Cierre de seguridad R3:
+    //   - Ningun cliente escribe (allow write: if false): la API valida rol, dueño del curso e inscripcion.
+    //   - La analitica grupal (GET /courses/<id>/analytics) y los refuerzos manuales (POST /courses/<id>/recommendations)
+    //     se calculan/escriben en la API con Admin SDK; el estudiante nunca lee datos de otros alumnos.
+    //   - `questions` (con correct_index) jamas es legible por estudiantes.
+    //   - Toda coleccion no declarada queda denegada por la regla final.
     // ===============================================================
 
     function isSignedIn() {

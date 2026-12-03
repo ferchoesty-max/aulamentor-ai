@@ -64,7 +64,7 @@ Documento de diseño del modelo de datos en **Firebase Cloud Firestore** para el
 - **Campos:** `course_id`, `student_uid`, `topic`, `mastery_score` (`0..100`), `level` (`"requiere_refuerzo" | "en_progreso" | "dominado"`), `total_attempts`, `accuracy_rate`, `weighted_accuracy`, `last_attempt_id`, `updated_at`.
 
 ### 2.7 `recommendations/{recommendationId}` *(R2 / R3)*
-- **Campos:** `course_id`, `student_uid`, `attempt_id`, `topic`, `recommended_level` (`1 | 2 | 3`), `mastery_score`, `mastery_level`, `activity_title`, `activity_description`, `explanation` (justificación legible de aciertos/intentos/dificultad), `status` (`"pending" -> "in_progress" -> "completed"`), `status_updated_by` *(opcional)*, `created_at`, `updated_at`.
+- **Campos:** `course_id`, `student_uid`, `attempt_id`, `topic`, `recommended_level` (`1 | 2 | 3`), `mastery_score`, `mastery_level`, `activity_title`, `activity_description`, `explanation` (justificación legible de aciertos/intentos/dificultad), `status` (`"pending" -> "in_progress" -> "completed"`), `status_updated_by` *(opcional)*, `source` (`"adaptive"` generada por el motor | `"manual"` asignada por el docente, si falta se asume `adaptive`), `assigned_by` *(solo manual: uid del docente)*, `created_at`, `updated_at`.
 
 ---
 

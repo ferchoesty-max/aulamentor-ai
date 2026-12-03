@@ -27,8 +27,13 @@ def update_user_role():
         raise ApiError('Rol no valido. Permitidos: teacher, student, admin', 422, 'VALIDATION_ERROR')
 
     target_uid = payload.get('uid', user['uid'])
-    if target_uid != user['uid'] and user.get('role') != 'admin':
+    is_admin = user.get('role') == 'admin'
+    if target_uid != user['uid'] and not is_admin:
         raise ApiError('Solo administradores pueden cambiar roles de otros usuarios', 403, 'FORBIDDEN')
+    if new_role == 'admin' and not is_admin:
+        raise ApiError('Solo un administrador puede asignar el rol admin', 403, 'FORBIDDEN')
+    if is_admin and target_uid == user['uid'] and new_role != 'admin':
+        raise ApiError('Un administrador no puede quitarse su propio rol', 403, 'FORBIDDEN')
 
     updated = users_repo.update(target_uid, {'role': new_role})
     return jsonify({
