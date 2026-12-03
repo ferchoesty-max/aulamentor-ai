@@ -47,7 +47,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start am-fade-up am-delay-2">
       <!-- Formulario de creación -->
       <div class="lg:col-span-4 cb-card p-6 space-y-4">
-        <h2 class="font-bold text-lg text-[#333333]">Registrar Nuevo Curso</h2>
+        <h2 class="font-bold text-lg text-[#333333]">{{ editingId ? 'Editar Curso' : 'Registrar Nuevo Curso' }}</h2>
 
         <Transition name="am-pop">
           <div v-if="formError" class="rounded-[16px] bg-[#f00717]/10 border border-[#f00717]/30 px-3.5 py-2.5 text-xs text-[#f00717] font-medium">
@@ -60,7 +60,7 @@
           </div>
         </Transition>
 
-        <form class="space-y-3.5" @submit.prevent="createCourse">
+        <form class="space-y-3.5" @submit.prevent="saveCourse">
           <div class="space-y-1">
             <label for="course-title" class="block text-xs font-semibold text-[#333333]">Nombre de la materia</label>
             <input
@@ -86,8 +86,10 @@
               maxlength="20"
               pattern="[A-Za-z0-9._-]+"
               placeholder="EDA-101"
-              class="am-input-pill w-full px-4 py-2.5 text-sm text-[#333333] uppercase"
+              :disabled="!!editingId"
+              class="am-input-pill w-full px-4 py-2.5 text-sm text-[#333333] uppercase disabled:opacity-60 disabled:cursor-not-allowed"
             />
+            <p v-if="editingId" class="text-[11px] text-[#686869]">La clave no se puede modificar.</p>
           </div>
 
           <div class="space-y-1">
@@ -134,7 +136,15 @@
 
           <button type="submit" class="am-btn-cta w-full py-2.5 px-5 text-sm mt-2" :disabled="submitting">
             <span v-if="submitting" class="loading loading-spinner loading-xs"></span>
-            Guardar Curso
+            {{ editingId ? 'Guardar Cambios' : 'Guardar Curso' }}
+          </button>
+          <button
+            v-if="editingId"
+            type="button"
+            class="w-full px-4 py-2 rounded-full bg-white text-[#333333] text-sm font-semibold border border-[#e6e7e9] hover:bg-[#f4f7fe] transition-colors cursor-pointer"
+            @click="cancelEdit"
+          >
+            Cancelar edición
           </button>
         </form>
       </div>
@@ -199,6 +209,13 @@
                     </span>
                   </td>
                   <td class="py-3.5 px-5 align-top text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      class="px-3.5 py-1.5 mr-2 rounded-full bg-white text-[#333333] text-xs font-semibold border border-[#e6e7e9] hover:bg-[#f4f7fe] transition-colors cursor-pointer"
+                      @click="startEdit(course)"
+                    >
+                      Editar
+                    </button>
                     <NuxtLink
                       :to="`/teacher/questions?courseId=${course.id}`"
                       class="am-btn-cta px-3.5 py-1.5 text-xs"
@@ -237,6 +254,7 @@ const formError = ref('')
 const formSuccess = ref('')
 const topicInput = ref('')
 const searchQuery = ref('')
+const editingId = ref<string | null>(null)
 
 const form = reactive({
   title: '',
@@ -284,7 +302,35 @@ const fetchCourses = async () => {
   }
 }
 
-const createCourse = async () => {
+const resetForm = () => {
+  editingId.value = null
+  form.title = ''
+  form.code = ''
+  form.description = ''
+  form.topics = []
+  topicInput.value = ''
+}
+
+const startEdit = (course: Course) => {
+  playClick()
+  formError.value = ''
+  formSuccess.value = ''
+  editingId.value = course.id
+  form.title = course.title
+  form.code = course.code
+  form.description = course.description || ''
+  form.topics = [...(course.topics || [])]
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+const cancelEdit = () => {
+  playClick()
+  formError.value = ''
+  formSuccess.value = ''
+  resetForm()
+}
+
+const saveCourse = async () => {
   formError.value = ''
   formSuccess.value = ''
   if (form.topics.length === 0) {
@@ -293,29 +339,38 @@ const createCourse = async () => {
     return
   }
 
+  const isEditing = !!editingId.value
   submitting.value = true
   try {
-    const created = await request<Course>('/api/v1/courses', {
-      method: 'POST',
-      body: {
-        title: form.title.trim(),
-        code: form.code.trim().toUpperCase(),
-        description: form.description.trim(),
-        topics: form.topics
-      }
-    })
+    const saved = isEditing
+      ? await request<Course>(`/api/v1/courses/${editingId.value}`, {
+          method: 'PATCH',
+          body: {
+            title: form.title.trim(),
+            description: form.description.trim(),
+            topics: form.topics
+          }
+        })
+      : await request<Course>('/api/v1/courses', {
+          method: 'POST',
+          body: {
+            title: form.title.trim(),
+            code: form.code.trim().toUpperCase(),
+            description: form.description.trim(),
+            topics: form.topics
+          }
+        })
     playSuccess()
-    formSuccess.value = 'Curso guardado correctamente.'
+    formSuccess.value = isEditing ? 'Curso actualizado correctamente.' : 'Curso guardado correctamente.'
     pushNotification({
       tone: 'success',
-      title: 'Curso registrado',
-      reason: `${created.code} · ${created.title} listo para recibir preguntas.`,
-      to: `/teacher/questions?courseId=${created.id}`
+      title: isEditing ? 'Curso actualizado' : 'Curso registrado',
+      reason: isEditing
+        ? `${saved.code} · ${saved.title} se actualizó correctamente.`
+        : `${saved.code} · ${saved.title} listo para recibir preguntas.`,
+      to: `/teacher/questions?courseId=${saved.id}`
     })
-    form.title = ''
-    form.code = ''
-    form.description = ''
-    form.topics = []
+    resetForm()
     await fetchCourses()
     void refreshNotifications()
   } catch (err) {
